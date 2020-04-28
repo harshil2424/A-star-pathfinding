@@ -1,147 +1,35 @@
 import pygame
-import math
-from queue import PriorityQueue
+import sys
+from settings import *
+from node import Node
+from algorithm import algorithm
 
-# Constants
-WIDTH = 600
-WIN_TITLE = "A* Pathfinding Visualizer"
+pygame.font.init()
+FONT = pygame.font.SysFont('arial', 20)
 
-RED = (255, 0, 0)
-GREEN = (0, 255, 0)
-BLUE = (0, 0, 255)
-YELLOW = (255, 255, 0)
-WHITE = (255, 255, 255)
-BLACK = (0, 0, 0)
-PURPLE = (128, 0, 128)
-ORANGE = (255, 165, 0)
-GREY = (128, 128, 128)
-TURQUOISE = (64, 224, 208)
-
-class Node:
-    def __init__(self, row, col, width, total_rows):
-        self.row = row
-        self.col = col
-        self.x = row * width
-        self.y = col * width
-        self.color = WHITE
-        self.neighbors = []
-        self.width = width
-        self.total_rows = total_rows
-
-    def get_pos(self):
-        return self.row, self.col
-
-    def is_closed(self):
-        return self.color == RED
-
-    def is_open(self):
-        return self.color == GREEN
-
-    def is_barrier(self):
-        return self.color == BLACK
-
-    def is_start(self):
-        return self.color == ORANGE
-
-    def is_end(self):
-        return self.color == TURQUOISE
-
-    def reset(self):
-        self.color = WHITE
-
-    def make_start(self):
-        self.color = ORANGE
-
-    def make_closed(self):
-        self.color = RED
-
-    def make_open(self):
-        self.color = GREEN
-
-    def make_barrier(self):
-        self.color = BLACK
-
-    def make_end(self):
-        self.color = TURQUOISE
-
-    def make_path(self):
-        self.color = PURPLE
+class Button:
+    def __init__(self, x, y, width, height, text, action):
+        self.rect = pygame.Rect(x, y, width, height)
+        self.text = text
+        self.action = action
+        self.color = BUTTON_COLOR
 
     def draw(self, win):
-        pygame.draw.rect(win, self.color, (self.x, self.y, self.width, self.width))
+        mouse_pos = pygame.mouse.get_pos()
+        if self.rect.collidepoint(mouse_pos):
+            self.color = BUTTON_HOVER_COLOR
+        else:
+            self.color = BUTTON_COLOR
+            
+        pygame.draw.rect(win, self.color, self.rect)
+        pygame.draw.rect(win, BLACK, self.rect, 2)
+        
+        text_surf = FONT.render(self.text, True, TEXT_COLOR)
+        text_rect = text_surf.get_rect(center=self.rect.center)
+        win.blit(text_surf, text_rect)
 
-    def update_neighbors(self, grid):
-        self.neighbors = []
-        if self.row < self.total_rows - 1 and not grid[self.row + 1][self.col].is_barrier(): # DOWN
-            self.neighbors.append(grid[self.row + 1][self.col])
-
-        if self.row > 0 and not grid[self.row - 1][self.col].is_barrier(): # UP
-            self.neighbors.append(grid[self.row - 1][self.col])
-
-        if self.col < self.total_rows - 1 and not grid[self.row][self.col + 1].is_barrier(): # RIGHT
-            self.neighbors.append(grid[self.row][self.col + 1])
-
-        if self.col > 0 and not grid[self.row][self.col - 1].is_barrier(): # LEFT
-            self.neighbors.append(grid[self.row][self.col - 1])
-
-    def __lt__(self, other):
-        return False
-
-def h(p1, p2):
-    x1, y1 = p1
-    x2, y2 = p2
-    return abs(x1 - x2) + abs(y1 - y2)
-
-def reconstruct_path(came_from, current, draw):
-    while current in came_from:
-        current = came_from[current]
-        current.make_path()
-        draw()
-
-def algorithm(draw, grid, start, end):
-    count = 0
-    open_set = PriorityQueue()
-    open_set.put((0, count, start))
-    came_from = {}
-    g_score = {node: float("inf") for row in grid for node in row}
-    g_score[start] = 0
-    f_score = {node: float("inf") for row in grid for node in row}
-    f_score[start] = h(start.get_pos(), end.get_pos())
-
-    open_set_hash = {start}
-
-    while not open_set.empty():
-        for event in pygame.event.get():
-            if event.type == pygame.QUIT:
-                pygame.quit()
-
-        current = open_set.get()[2]
-        open_set_hash.remove(current)
-
-        if current == end:
-            reconstruct_path(came_from, end, draw)
-            end.make_end()
-            return True
-
-        for neighbor in current.neighbors:
-            temp_g_score = g_score[current] + 1
-
-            if temp_g_score < g_score[neighbor]:
-                came_from[neighbor] = current
-                g_score[neighbor] = temp_g_score
-                f_score[neighbor] = temp_g_score + h(neighbor.get_pos(), end.get_pos())
-                if neighbor not in open_set_hash:
-                    count += 1
-                    open_set.put((f_score[neighbor], count, neighbor))
-                    open_set_hash.add(neighbor)
-                    neighbor.make_open()
-
-        draw()
-
-        if current != start:
-            current.make_closed()
-
-    return False
+    def is_clicked(self, pos):
+        return self.rect.collidepoint(pos)
 
 def make_grid(rows, width):
     grid = []
@@ -160,13 +48,23 @@ def draw_grid(win, rows, width):
         for j in range(rows):
             pygame.draw.line(win, GREY, (j * gap, 0), (j * gap, width))
 
-def draw(win, grid, rows, width):
+def draw_buttons(win, buttons):
+    pygame.draw.rect(win, WHITE, (0, WIDTH, WIDTH, TOOLBAR_HEIGHT))
+    for button in buttons:
+        button.draw(win)
+
+def draw(win, grid, rows, width, buttons):
     win.fill(WHITE)
+    
+    # Draw Grid Area
     for row in grid:
         for node in row:
             node.draw(win)
-            
     draw_grid(win, rows, width)
+    
+    # Draw Buttons
+    draw_buttons(win, buttons)
+    
     pygame.display.update()
 
 def get_clicked_pos(pos, rows, width):
@@ -177,56 +75,108 @@ def get_clicked_pos(pos, rows, width):
     return row, col
 
 def main(win, width):
-    ROWS = 30
     grid = make_grid(ROWS, width)
 
     start = None
     end = None
+    
+    # Interaction Modes
+    MODE_START = "start"
+    MODE_END = "end"
+    MODE_WALL = "wall"
+    current_mode = MODE_START # Default mode
+
+    # Button setup
+    btn_width = width // 5
+    buttons = [
+        Button(0, width, btn_width, TOOLBAR_HEIGHT, "Set Start", MODE_START),
+        Button(btn_width, width, btn_width, TOOLBAR_HEIGHT, "Set End", MODE_END),
+        Button(btn_width * 2, width, btn_width, TOOLBAR_HEIGHT, "Draw Walls", MODE_WALL),
+        Button(btn_width * 3, width, btn_width, TOOLBAR_HEIGHT, "Run A*", "run"),
+        Button(btn_width * 4, width, btn_width, TOOLBAR_HEIGHT, "Reset", "reset")
+    ]
 
     run = True
     while run:
-        draw(win, grid, ROWS, width)
+        draw(win, grid, ROWS, width, buttons)
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 run = False
 
-            if pygame.mouse.get_pressed()[0]: # LEFT
+            if pygame.mouse.get_pressed()[0]: # LEFT CLICK
                 pos = pygame.mouse.get_pos()
-                row, col = get_clicked_pos(pos, ROWS, width)
-                if row < ROWS and col < ROWS:
-                    node = grid[row][col]
-                    if not start and node != end:
-                        start = node
-                        start.make_start()
-                    elif not end and node != start:
-                        end = node
-                        end.make_end()
-                    elif node != end and node != start:
-                        node.make_barrier()
+                
+                # Check Button Clicks
+                if pos[1] > width: # Clicked in toolbar area
+                    for button in buttons:
+                        if button.is_clicked(pos):
+                            if button.action == "run":
+                                if start and end:
+                                    for row in grid:
+                                        for node in row:
+                                            node.update_neighbors(grid)
+                                    algorithm(lambda: draw(win, grid, ROWS, width, buttons), grid, start, end)
+                            elif button.action == "reset":
+                                start = None
+                                end = None
+                                grid = make_grid(ROWS, width)
+                                current_mode = MODE_START
+                            else:
+                                current_mode = button.action
+                
+                # Check Grid Clicks
+                else:
+                    row, col = get_clicked_pos(pos, ROWS, width)
+                    if row < ROWS and col < ROWS:
+                        node = grid[row][col]
+                        
+                        if current_mode == MODE_START:
+                            if not start and node != end:
+                                start = node
+                                start.make_start()
+                            else:
+                                if start:
+                                    start.reset()
+                                start = node
+                                start.make_start()
+                                
+                        elif current_mode == MODE_END:
+                            if not end and node != start:
+                                end = node
+                                end.make_end()
+                            else:
+                                if end:
+                                    end.reset()
+                                end = node
+                                end.make_end()
+                                
+                        elif current_mode == MODE_WALL:
+                            if node != start and node != end:
+                                node.make_barrier()
 
-            elif pygame.mouse.get_pressed()[2]: # RIGHT
+            elif pygame.mouse.get_pressed()[2]: # RIGHT CLICK (Erase)
                 pos = pygame.mouse.get_pos()
-                row, col = get_clicked_pos(pos, ROWS, width)
-                if row < ROWS and col < ROWS:
-                    node = grid[row][col]
-                    node.reset()
-                    if node == start:
-                        start = None
-                    elif node == end:
-                        end = None
+                if pos[1] < width: # Only on grid
+                    row, col = get_clicked_pos(pos, ROWS, width)
+                    if row < ROWS and col < ROWS:
+                        node = grid[row][col]
+                        node.reset()
+                        if node == start:
+                            start = None
+                        elif node == end:
+                            end = None
             
             if event.type == pygame.KEYDOWN:
-                if event.key == pygame.K_SPACE and start and end:
-                    for row in grid:
-                        for node in row:
-                            node.update_neighbors(grid)
-                    
-                    algorithm(lambda: draw(win, grid, ROWS, width), grid, start, end)
+                if event.key == pygame.K_c: # Keep keyboard shortcut for convenience
+                    start = None
+                    end = None
+                    grid = make_grid(ROWS, width)
 
     pygame.quit()
+    sys.exit()
 
 if __name__ == "__main__":
     pygame.init()
-    WIN = pygame.display.set_mode((WIDTH, WIDTH))
+    WIN = pygame.display.set_mode((WIDTH, WIDTH + TOOLBAR_HEIGHT))
     pygame.display.set_caption(WIN_TITLE)
     main(WIN, WIDTH)
